@@ -1,0 +1,15 @@
+#!/bin/bash
+# Golden Dome: make gdmirror0 a listen-only port. Capture programs see every packet; the iMac itself ignores them all,
+# and nothing can be sent out, so the second cable can't cause a network loop.
+set -euo pipefail
+I=gdmirror0
+[ ! -e /sys/class/net/$I/master ] || { echo "$I is part of a bridge, refusing"; exit 1; }
+ip link set $I down
+ip addr flush dev $I
+echo 1 > /proc/sys/net/ipv6/conf/$I/disable_ipv6
+tc qdisc replace dev $I clsact
+tc filter replace dev $I ingress pref 1 handle 1 protocol all matchall action drop
+tc filter replace dev $I egress pref 1 handle 1 protocol all matchall action drop
+for f in gro lro gso tso; do ethtool -K $I $f off 2>/dev/null || true; done
+ip link set $I arp off multicast off promisc on up
+echo "$I is listening"

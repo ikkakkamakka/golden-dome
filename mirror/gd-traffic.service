@@ -1,0 +1,46 @@
+[Unit]
+Description=Golden Dome: traffic amounts per outside address, for the threat map (headers only, no history)
+BindsTo=gd-mirror.service
+After=gd-mirror.service
+
+[Service]
+EnvironmentFile=-/etc/golden-dome/golden-dome.env
+User=gdmirror
+Group=gdmirror
+ExecStart=/usr/bin/python3 -I /opt/gd-mirror/gd_traffic.py
+Restart=on-failure
+RestartSec=20
+RuntimeDirectory=gd-traffic
+RuntimeDirectoryMode=0750
+UMask=0027
+# It reads whatever strangers send, so it can listen and write its one file, and nothing else.
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+IPAddressDeny=any
+RestrictAddressFamilies=AF_PACKET
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+InaccessiblePaths=-/var/ossec -/etc/pve -/root -/var/log
+MemoryMax=200M
+CPUQuota=30%
+Nice=10
+
+[Install]
+WantedBy=gd-mirror.service

@@ -1,0 +1,48 @@
+[Unit]
+Description=Golden Dome: second Suricata for the copied router traffic (log only)
+BindsTo=gd-mirror.service
+After=gd-mirror.service
+
+[Service]
+EnvironmentFile=-/etc/golden-dome/golden-dome.env
+User=gdmirror
+Group=gdmirror
+ExecStart=/usr/bin/suricata --af-packet -c /etc/gd-mirror/suricata.yaml --pidfile /run/gd-mirror/suricata.pid
+ExecReload=/bin/kill -USR2 $MAINPID
+StandardOutput=null
+Restart=on-failure
+RestartSec=30
+RuntimeDirectory=gd-mirror
+LogsDirectory=gd-mirror
+LogsDirectoryMode=0750
+UMask=0027
+# It reads whatever strangers send, so it can listen and write its own log, and nothing else. No internet or network access.
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+IPAddressDeny=any
+RestrictAddressFamilies=AF_PACKET AF_NETLINK AF_UNIX AF_INET
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+InaccessiblePaths=-/var/ossec -/etc/pve -/root
+# The map and the virtual machine go first.
+MemoryMax=3G
+CPUQuota=150%
+CPUWeight=20
+Nice=10
+
+[Install]
+WantedBy=gd-mirror.service

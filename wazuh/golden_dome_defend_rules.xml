@@ -1,0 +1,21 @@
+<!-- Golden Dome active defense: results written by gd-defend to /var/log/gd-defend/actions.json. IDs 100380-100382.
+     Level 12 = phone. The threat map shows blocks separately and never draws these as new attacks. -->
+<group name="golden_dome,golden_dome_defend,">
+  <rule id="100382" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="gd_defend">^action$</field>
+    <description>Golden Dome: $(srcip) not blocked, it is on the never-block list</description>
+  </rule>
+  <rule id="100380" level="12">
+    <if_sid>100382</if_sid>
+    <field name="outcome">^blocked$</field>
+    <description>Golden Dome: attacker $(srcip) blocked at the router for 1 hour</description>
+    <group>active_response,</group>
+  </rule>
+  <rule id="100381" level="12">
+    <if_sid>100382</if_sid>
+    <field name="outcome">^failed$|^limit$</field>
+    <description>Golden Dome: DEFENSE FAILED, $(srcip) is NOT blocked</description>
+    <group>active_response,</group>
+  </rule>
+</group>

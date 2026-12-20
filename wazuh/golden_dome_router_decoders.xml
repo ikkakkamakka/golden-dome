@@ -1,0 +1,14 @@
+<!-- Golden Dome: OpenWrt (HomeRouter) fw4 log lines, e.g.
+     kernel: [275657.94] reject wan in: IN=eth0.2 OUT= MAC=... SRC=1.2.3.4 DST=192.168.40.60 LEN=44 ... PROTO=TCP SPT=48211 DPT=23 ... -->
+<decoder name="gd-openwrt-fw">
+  <parent>kernel</parent>
+  <prematch type="pcre2">(?:reject|drop) wan in: IN=</prematch>
+  <regex type="pcre2">(reject|drop) wan in: .*?SRC=(\S+) DST=(\S+) .*?PROTO=(\S+)</regex>
+  <order>action,srcip,dstip,protocol</order>
+</decoder>
+
+<decoder name="gd-openwrt-fw">
+  <parent>kernel</parent>
+  <regex type="pcre2"> SPT=(\d+) DPT=(\d+)</regex>
+  <order>srcport,dstport</order>
+</decoder>

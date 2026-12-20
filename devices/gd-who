@@ -1,0 +1,88 @@
+#!/usr/bin/python3 -I
+"""Golden Dome: who contacted what? Joins Zeek's connection records with the router's device names. Reads only; run as root.
+
+  gd-who                      everything from the last hour, most traffic first
+  gd-who 104.18.39.21         one address          gd-who netflix.com     a site (and names ending in it)
+  gd-who iPhone               one device           --hours 24             how far back (14 days at most)
+"""
+import argparse, bisect, collections, glob, gzip, json, os, re, time
+
+ZEEK, DEV = os.environ.get('GD_ZEEK', '/var/log/gd-zeek'), os.environ.get('GD_DEVICES', '/var/log/gd-devices')
+clean = lambda s: re.sub(r'[^\x20-\x7e]', '?', str(s))[:70]          # site names come from strangers
+
+
+def rows(pattern, since):
+    for f in sorted(glob.glob(pattern)):
+        try:
+            if os.stat(f).st_mtime < since - 600:
+                continue
+            with (gzip.open(f, 'rt', errors='replace') if f.endswith('.gz') else open(f, errors='replace')) as h:
+                for l in h:
+                    try:
+                        d = json.loads(l)
+                    except ValueError:
+                        continue                                  # a line still being written
+                    if isinstance(d, dict):
+                        yield d
+        except OSError:
+            continue
+
+
+def zeek(kind, since):
+    yield from rows(ZEEK + '/archive/' + kind + '.*', since)
+    yield from rows(ZEEK + '/current/' + kind + '.log', since)
+
+
+def load(since):
+    """Every connection since then: (time, device, name, address, port, site, bytes in, bytes out)."""
+    who = collections.defaultdict(list)
+    for d in rows(DEV + '/devices.*', since - 7 * 3600):
+        who[(d.get('proto'), d.get('port'), d.get('remote'), d.get('rport'))].append((d.get('ts', 0), d.get('device', ''), d.get('name', '')))
+    names = {n[1]: n[2] for v in who.values() for n in v if n[2]}        # a name learned later also goes on earlier notes
+    for v in who.values():
+        v.sort()
+    site = {}
+    for kind, field in (('http', 'host'), ('ssl', 'server_name')):
+        for d in zeek(kind, since):
+            if d.get(field):
+                site[d.get('uid')] = d[field]
+    seen = set()
+    for d in zeek('conn', since):
+        if d.get('ts', 0) < since or d.get('uid') in seen or d.get('proto') not in ('tcp', 'udp'):
+            continue
+        seen.add(d.get('uid'))
+        a, ap, b, bp = d['id.orig_h'], d['id.orig_p'], d['id.resp_h'], d['id.resp_p']
+        dev = name = ''; remote, port = b, bp
+        for key, r, rp in (((d['proto'], ap, b, bp), b, bp), ((d['proto'], bp, a, ap), a, bp)):      # started here, or from outside
+            notes = who.get(key)
+            if notes:
+                end = d['ts'] + (d.get('duration') or 0) + 10      # the last note before it ended: a port can be used again later
+                i = bisect.bisect_right(notes, (end, '￿')) - 1
+                if i >= 0 and notes[i][0] > d['ts'] - 6 * 3600 - 60:
+                    dev = notes[i][1]; name = names.get(dev, ''); remote, port = r, rp
+                    break
+        yield d['ts'], dev, name, remote, port, site.get(d.get('uid'), ''), d.get('resp_bytes') or 0, d.get('orig_bytes') or 0
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('find', nargs='?', default=''); p.add_argument('--hours', type=float, default=1); p.add_argument('--most', type=int, default=40)
+    o = p.parse_args(); want = o.find.lower()
+    sums, named, total = {}, 0, 0
+    for ts, dev, name, remote, port, site, inn, out in load(time.time() - min(o.hours, 14 * 24) * 3600):
+        s = site.lower()
+        if want and want not in (dev, remote, s) and want != name.lower() and not s.endswith('.' + want):
+            continue
+        total += 1; named += bool(dev)
+        r = sums.setdefault((dev, name, remote if not site else '', site, port), [0, 0, 0, ts, ts])
+        r[0] += 1; r[1] += inn; r[2] += out; r[3] = min(r[3], ts); r[4] = max(r[4], ts)
+    size = lambda b: '%.1f MB' % (b / 1e6) if b >= 1e5 else '%d KB' % (b / 1e3)
+    print('%-26s %-42s %5s %6s %10s %10s  %s' % ('DEVICE', 'CONTACTED', 'PORT', 'TIMES', 'IN', 'OUT', 'FIRST - LAST'))
+    t = lambda x: time.strftime('%b %d %H:%M', time.localtime(x))
+    for (dev, name, remote, site, port), r in sorted(sums.items(), key=lambda x: -x[1][1] - x[1][2])[:o.most]:
+        print('%-26s %-42s %5s %6d %10s %10s  %s - %s' % (clean(name or dev or 'unknown')[:26], clean(site or remote), port, r[0], size(r[1]), size(r[2]), t(r[3]), t(r[4])))
+    print('%d connections, %d with a device name (%d%%)' % (total, named, 100 * named / total if total else 0))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,10 @@
+[Unit]
+Description=Golden Dome: refresh lightning every ten minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=10min
+RandomizedDelaySec=1min
+
+[Install]
+WantedBy=timers.target

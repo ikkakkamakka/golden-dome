@@ -1,0 +1,229 @@
+<!-- Golden Dome intrusion-detection rules. Level 12 = pushed to the phone via custom-golden-dome-pushover.
+     Level 10 = dashboard only. IDs 100300-100349. -->
+<group name="golden_dome,golden_dome_ids,">
+
+  <!-- ===== Windows (WORKSTATION) ===== -->
+  <rule id="100301" level="12">
+    <if_sid>60204</if_sid>
+    <description>Golden Dome: repeated Windows sign-in failures (possible password guessing)</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <rule id="100302" level="12">
+    <if_sid>60109</if_sid>
+    <description>Golden Dome: Windows user account created or enabled</description>
+    <mitre><id>T1136</id></mitre>
+  </rule>
+
+  <rule id="100303" level="12">
+    <if_sid>60113</if_sid>
+    <field name="win.system.eventID">^4732$|^4728$|^4756$</field>
+    <field name="win.eventdata.targetUserName">^Administrators$|^Remote Desktop Users$|^Remote Management Users$|^Backup Operators$</field>
+    <description>Golden Dome: account added to a privileged Windows group</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+
+  <rule id="100304" level="12">
+    <if_sid>60117</if_sid>
+    <description>Golden Dome: Windows security log was cleared</description>
+    <mitre><id>T1070.001</id></mitre>
+  </rule>
+
+  <rule id="100305" level="12">
+    <if_sid>61138</if_sid>
+    <description>Golden Dome: new Windows service installed (expected during software installs)</description>
+    <mitre><id>T1543.003</id></mitre>
+  </rule>
+
+  <rule id="100306" level="10">
+    <if_sid>60228</if_sid>
+    <description>Golden Dome: new scheduled task created (dashboard only)</description>
+    <mitre><id>T1053.005</id></mitre>
+  </rule>
+
+  <rule id="100307" level="12">
+    <if_sid>60106</if_sid>
+    <field name="win.eventdata.logonType">^10$</field>
+    <description>Golden Dome: Remote Desktop sign-in to WORKSTATION</description>
+    <mitre><id>T1021.001</id></mitre>
+  </rule>
+
+  <!-- ===== Proxmox host (golden-dome) ===== -->
+  <rule id="100310" level="12">
+    <if_sid>5712,5720,5763</if_sid>
+    <description>Golden Dome: SSH password guessing against a server</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <!-- Proxmox web logins come from /var/log/gd-pve-logins.log (ticket requests filtered out of
+       /var/log/pveproxy/access.log on the host) so the alert carries the source IP.
+       The web UI renews its ticket every ~15 min; the Pushover script sends 100314 once per IP per 8 h. -->
+  <rule id="100313" level="3">
+    <if_sid>87203</if_sid>
+    <description>Proxmox web authentication succeeded (journal record; phone alert comes from 100314)</description>
+  </rule>
+
+  <rule id="100314" level="12">
+    <if_sid>31108,31100</if_sid>
+    <url type="pcre2">^/api2/(json|extjs)/access/ticket</url>
+    <id>^200$</id>
+    <description>Golden Dome: Proxmox web login succeeded</description>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+
+  <!-- An open Proxmox web tab renews its ticket every ~15 min via POST /api2/json/access/ticket.
+       From the admin PC (GD_ADMIN_PC in golden-dome.env) that is routine; keep it logged but quiet.
+       Interactive form logins use /api2/extjs/ and still alert at level 12, as does json from any other IP. -->
+  <rule id="100317" level="3">
+    <if_sid>100314</if_sid>
+    <url type="pcre2">^/api2/json/access/ticket</url>
+    <match type="pcre2">(?:^|\s)(?:::ffff:)?GD_ADMIN_IP_RE - -</match>
+    <description>Golden Dome: Proxmox web session renewed from admin PC</description>
+  </rule>
+
+  <rule id="100315" level="5">
+    <if_sid>31100,31101</if_sid>
+    <url type="pcre2">^/api2/(json|extjs)/access/ticket</url>
+    <id>^401$</id>
+    <description>Golden Dome: Proxmox web login failed</description>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <rule id="100316" level="12" frequency="4" timeframe="300">
+    <if_matched_sid>100315</if_matched_sid>
+    <same_srcip />
+    <description>Golden Dome: repeated Proxmox web login failures</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <!-- ===== Suricata network sensor (Proxmox host) ===== -->
+  <!-- Router (HomeRouter) blocked inbound internet connections: dashboard / attack map only (level 3, never phone) -->
+  <rule id="100330" level="3">
+    <decoded_as>kernel</decoded_as>
+    <match type="pcre2">(?:reject|drop) wan in: </match>
+    <description>Router blocked inbound connection from the internet</description>
+    <group>firewall_drop,gd_router,</group>
+  </rule>
+
+  <rule id="100331" level="0">
+    <if_sid>100330</if_sid>
+    <srcip>192.168.0.0/16</srcip>
+    <description>Router blocked traffic from the upstream private network (noise)</description>
+  </rule>
+
+  <!-- Devices on the shared upstream network (192.168.0.0/22, not ours) connecting straight to the
+       Archer's WAN address. Broadcast chatter (x.x.3.255, 255.255.255.255, multicast) stays ignored. -->
+  <rule id="100334" level="4">
+    <if_sid>100331</if_sid>
+    <srcip>192.168.0.0/22</srcip>
+    <regex type="pcre2">DST=192\.168\.[0-3]\.(?!255 )\d{1,3} </regex>
+    <description>Device on the shared upstream network tried to connect to the router</description>
+    <group>gd_neighbor,</group>
+  </rule>
+
+  <rule id="100335" level="12" frequency="10" timeframe="120">
+    <if_matched_sid>100334</if_matched_sid>
+    <same_srcip />
+    <different_dstport />
+    <description>Golden Dome: port scan against the router from a device on the shared upstream network</description>
+    <mitre><id>T1046</id></mitre>
+    <group>gd_neighbor,</group>
+  </rule>
+
+  <rule id="100332" level="0">
+    <if_sid>100330</if_sid>
+    <srcip>10.0.0.0/8</srcip>
+    <description>Router blocked traffic from a private network (noise)</description>
+  </rule>
+
+  <rule id="100333" level="0">
+    <if_sid>100330</if_sid>
+    <srcip>172.16.0.0/12</srcip>
+    <description>Router blocked traffic from a private network (noise)</description>
+  </rule>
+
+  <!-- Cloudflare edge: security events Cloudflare stopped before they reached home (gd-cf-edge poller).
+       Map and history only; a sudden surge against the sites pushes. -->
+  <rule id="100340" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="gd_cf">^edge$</field>
+    <description>Cloudflare edge: request stopped before reaching home</description>
+    <group>gd_cloudflare,</group>
+  </rule>
+
+  <rule id="100342" level="0">
+    <if_sid>100340</if_sid>
+    <srcip>GD_HOME_IP</srcip>
+    <description>Cloudflare edge: home's own public address (Uptime Kuma, Plex apps): not an attack</description>
+  </rule>
+
+  <rule id="100343" level="0">
+    <if_sid>100340</if_sid>
+    <field name="cf_action">^link_maze_injected$|^allow$|^skip$|^log$</field>
+    <description>Cloudflare edge: decoy links added or request allowed: not an attack</description>
+  </rule>
+
+  <rule id="100341" level="12" frequency="150" timeframe="300" ignore="1800">
+    <if_matched_sid>100340</if_matched_sid>
+    <description>Golden Dome: surge of attacks against your Cloudflare sites (150+ blocked in 5 minutes)</description>
+    <mitre><id>T1595</id></mitre>
+    <group>gd_cloudflare,</group>
+  </rule>
+
+  <!-- Whole-network sensor (second Suricata on the iMac, reading the router's mirror port; log
+       /var/log/gd-mirror/alerts.json, tagged gd_sensor=mirror by the iMac agent). These must stay ABOVE 100320/100321:
+       the first matching child of 86601 wins, so mirror alerts never become 100320 and never trigger a router block.
+       Alerts only. Low-severity notices (calls, games, Spotify, DoH) are dropped. -->
+  <rule id="100390" level="0">
+    <if_sid>86601</if_sid>
+    <field name="gd_sensor">^mirror$</field>
+    <description>Whole-network sensor: low-severity notice (not recorded)</description>
+    <group>gd_mirror,</group>
+  </rule>
+
+  <rule id="100391" level="12">
+    <if_sid>100390</if_sid>
+    <field name="alert.severity">^1$</field>
+    <description>Golden Dome: high-severity alert from the whole-network sensor (alert only, no router block)</description>
+    <group>gd_mirror,</group>
+  </rule>
+
+  <rule id="100392" level="10">
+    <if_sid>100390</if_sid>
+    <field name="alert.severity">^2$</field>
+    <description>Golden Dome: medium-severity alert from the whole-network sensor (dashboard only)</description>
+    <group>gd_mirror,</group>
+  </rule>
+
+  <rule id="100393" level="0">
+    <if_sid>100392</if_sid>
+    <field name="alert.signature">External IP Lookup</field>
+    <description>Whole-network sensor: a device asked what its internet address is (routine, not recorded)</description>
+    <group>gd_mirror,</group>
+  </rule>
+
+  <rule id="100320" level="12">
+    <if_sid>86601</if_sid>
+    <field name="alert.severity">^1$</field>
+    <description>Golden Dome: high-severity network intrusion alert (Suricata)</description>
+  </rule>
+
+  <rule id="100321" level="10">
+    <if_sid>86601</if_sid>
+    <field name="alert.severity">^2$</field>
+    <description>Golden Dome: medium-severity network alert (Suricata, dashboard only)</description>
+  </rule>
+
+  <!-- Internal (LAN -> LAN) port scan, from local Suricata rule sid 9100001 (/etc/suricata/rules/golden-dome-local.rules
+       on the Proxmox host). Stock ET SCAN rules ignore LAN sources, so this is the lateral-movement tripwire.
+       Phone alert. The red-team box 192.168.1.249 is deliberately NOT excluded: its scans prove this works. -->
+  <rule id="100344" level="12">
+    <if_sid>100320,100321</if_sid>
+    <field name="alert.signature_id">^9100001$</field>
+    <description>Golden Dome: internal port scan from a device on the home network</description>
+    <mitre><id>T1046</id></mitre>
+    <group>recon,</group>
+  </rule>
+
+</group>

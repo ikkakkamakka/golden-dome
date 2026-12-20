@@ -1,0 +1,292 @@
+#!/usr/bin/python3
+# Golden Dome: Wazuh -> Pushover. Sends level >= 12 alerts and backup failure 100201 with key details
+# (what, which machine, source IP, user, time; for Sysmon also program, command, parent and file).
+# Dedupe: 15 min per rule/agent/source/program; 8 h per IP for Proxmox logins.
+import fcntl
+import json
+import os
+import re
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+from pathlib import Path
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+LONG_DEDUPE = {'100314': 28800,   # Proxmox web login succeeded: once per source IP per 8 h (UI renews every 15 min)
+               '100341': 3600}    # Cloudflare edge surge: at most once an hour
+PER_RULE_ONLY = {'100341', '100381'}   # surges, and a router that cannot be reached: dedupe on the rule, not the source
+KINDS = {'100201': 'Backup failure', '100380': 'Attacker blocked', '100381': 'Defense failed'}
+
+def send(credentials, title, message):
+    body = urllib.parse.urlencode(dict(token=credentials['token'], user=credentials['user'],
+                                      title=title, message=message, priority=0)).encode()
+    request = urllib.request.Request('https://api.pushover.net/1/messages.json', data=body)
+    with urllib.request.urlopen(request, timeout=15) as response:
+        if json.load(response).get('status') != 1:
+            raise RuntimeError('Pushover rejected request')
+
+PUSH_LOG = '/var/ossec/logs/golden-dome-pushes.json'   # one JSON line per delivered push (read by the threat map)
+
+def record(entry):
+    try:
+        fd = os.open(PUSH_LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o640)
+        with os.fdopen(fd, 'a') as f:
+            f.write(json.dumps(entry, separators=(',', ':')) + '\n')
+    except OSError:
+        pass                      # the push itself already went out; the map log is best effort
+
+def dig(d, path):
+    for part in path.split('.'):
+        if not isinstance(d, dict) or part not in d:
+            return None
+        d = d[part]
+    return d if d not in ('', '-', None) else None
+
+def first(alert, *paths):
+    for p in paths:
+        v = dig(alert, p)
+        if v:
+            return str(v)
+    return None
+
+def clean_ip(ip):
+    return ip[7:] if ip and ip.startswith('::ffff:') else ip
+
+PROGRAM_CAP = 5   # one rule on one machine: at most this many different programs pushed per 15 min
+
+# Command lines leave the house through Pushover, so anything that looks like a secret is hidden first.
+SECRET_WORD = r'(?:pass(?:word|wd|phrase)?|pwd|token|secret|api[-_]?key|access[-_]?key|private[-_]?key|credentials?|authorization|bearer|cookie)'
+SECRETS = [(re.compile(r'(://)[^/\s@]+@'), r'\1[hidden]@'),
+           (re.compile(r'(?i)(\bauthorization\b["\']?\s*[:=]\s*)(?:(?:bearer|basic)\s+)?[^\s"\']+'), r'\1[hidden]'),
+           (re.compile(r'(?i)([\w-]*' + SECRET_WORD + r'[\w-]*["\']?(?:\s*[:=]\s*|\s+))("[^"]*"|\'[^\']*\'|[^\s"\']+)'), r'\1[hidden]'),
+           (re.compile(r'(?i)(\s(?:-u|--user|/user:\S+|-pw|-p)(?:\s*[:=]\s*|\s+)|\s/p:)("[^"]*"|[^\s-]\S*)'), r'\1[hidden]'),
+           (re.compile(r'(\s-p)(?!(?:ath|id|rocess|ort|arent|rofile|roperty|refix|roject|ipe|rotocol|roxy|ackage|lugin|ublish|w\b))[^\s-]\S*'), r'\1[hidden]'),
+           (re.compile(r'[A-Za-z0-9+/_=-]{32,}'), '[hidden]')]
+
+def redact(text):
+    for pattern, new in SECRETS:
+        text = pattern.sub(new, text)
+    return text
+
+def tidy(value):
+    # Wazuh stores Windows paths with doubled backslashes, and quotes with a backslash in front.
+    value = re.sub(r'\\{2,}', lambda m: '\\', ' '.join(str(value).split())).replace('\\"', '"')
+    return re.sub(r'(?i)C:\\Users\\[^\\"]+', '~', value)
+
+def shorten(value, n):
+    # Keep the end of a path, where the file name is.
+    return value if len(value) <= n else '...' + value[-(n - 3):]
+
+def sysmon_event(alert):
+    channel = dig(alert, 'data.win.system.channel')
+    event = dig(alert, 'data.win.eventdata')
+    return event if channel and 'Sysmon' in str(channel) and isinstance(event, dict) else None
+
+def program(alert):
+    e = sysmon_event(alert)
+    return str(e.get('image') or e.get('sourceImage') or e.get('imageLoaded') or '').lower() if e else ''
+
+def sysmon_details(alert):
+    e = sysmon_event(alert)
+    if not e:
+        return []
+    lines = []
+    def add(label, key, n=110):
+        v = e.get(key)
+        if v not in (None, '', '-'):
+            lines.append(label + ': ' + shorten(tidy(v), n))
+    add('Program', 'image')
+    add('Program', 'sourceImage')
+    if e.get('commandLine'):
+        command = redact(tidy(e['commandLine']))
+        lines.append('Command: ' + (command if len(command) <= 180 else command[:177] + '...'))
+    add('Started by', 'parentImage')
+    add('File', 'targetFilename')
+    add('Into program', 'targetImage')
+    add('Driver', 'imageLoaded')
+    add('Signed by', 'signature', 60)
+    add('Pipe', 'pipeName', 60)
+    add('Looked up', 'queryName', 80)
+    add('Registry', 'targetObject')
+    if e.get('destinationIp'):
+        host = e.get('destinationHostname')
+        lines.append('Connected to: ' + str(e['destinationIp']) + ' port ' + str(e.get('destinationPort', '?'))
+                     + (' (' + str(host)[:60] + ')' if host not in (None, '', '-') else ''))
+    add('User', 'user', 50)
+    return lines
+
+def details(alert):
+    lines = []
+    lines.append('Host: ' + (dig(alert, 'agent.name') or 'unknown'))
+    src = clean_ip(first(alert, 'data.srcip', 'data.src_ip', 'data.win.eventdata.ipAddress', 'data.win.eventdata.sourceAddress'))
+    dst = clean_ip(first(alert, 'data.dest_ip', 'data.dstip'))
+    if src: lines.append('From: ' + src + (':' + str(dig(alert, 'data.src_port')) if dig(alert, 'data.src_port') else ''))
+    if dst: lines.append('To: ' + dst + (':' + str(dig(alert, 'data.dest_port')) if dig(alert, 'data.dest_port') else ''))
+    user = first(alert, 'data.dstuser', 'data.srcuser', 'data.win.eventdata.targetUserName', 'data.win.eventdata.subjectUserName')
+    if user: lines.append('User: ' + user)
+    sig = first(alert, 'data.alert.signature')
+    if sig: lines.append('Signature: ' + sig[:120])
+    svc = first(alert, 'data.win.eventdata.serviceName')
+    if svc: lines.append('Service: ' + svc[:80])
+    cf_host = first(alert, 'data.cf_host')
+    if cf_host:
+        lines.append('Site: ' + cf_host[:60] + ' (Cloudflare ' + str(first(alert, 'data.cf_action') or 'blocked') + ')')
+    url = first(alert, 'data.url')
+    if url and not sig: lines.append('URL: ' + url[:80])
+    if dig(alert, 'data.gd_defend'):      # result of the automatic blocking
+        why = first(alert, 'data.reason')
+        if why: lines.append('Why: ' + tidy(why)[:160])
+        took = first(alert, 'data.response_s')
+        if took: lines.append('Blocked %g s after the alert' % round(float(took), 1))
+        note = first(alert, 'data.note')
+        if note: lines.append('Note: ' + note[:120])
+    lines += sysmon_details(alert)
+    ts = dig(alert, 'timestamp')
+    if ts:
+        try:
+            t = datetime.strptime(ts[:19], '%Y-%m-%dT%H:%M:%S').replace(tzinfo=timezone.utc).astimezone(ZoneInfo(os.environ.get('GD_TZ') or 'UTC'))
+            lines.append('Time: ' + t.strftime('%b %d %I:%M:%S %p %Z'))
+        except ValueError:
+            lines.append('Time: ' + ts)
+    return lines, src
+
+# Plain names for the alerts. They say what happened, never that it is safe: a name comes from the file's own path or the
+# event's own text, and nothing here has checked a signature. Wazuh's wording is kept at the end of the phone message.
+PLAIN = {'100301': 'Repeated wrong passwords on your PC', '100303': 'Account added to a powerful Windows group',
+         '100304': 'Windows security log was erased', '100305': 'New Windows service installed',
+         '100307': 'Someone signed in to your PC by Remote Desktop', '100310': 'Someone is guessing SSH passwords',
+         '100313': 'Someone signed in to Proxmox', '100314': 'Someone signed in to Proxmox',
+         '100316': 'Repeated wrong passwords on Proxmox', '100320': 'Serious network alert',
+         '100391': 'Serious alert from the whole-network sensor', '100392': 'Network alert from the whole-network sensor',
+         '100385': 'The monitor disk is running low', '100386': 'Monitor disk nearly full, archive paused',
+         '100335': 'An upstream device is scanning your router', '100341': 'Surge of attacks on your websites',
+         '100344': 'A device at home is scanning another', '100350': 'An always-on machine stopped reporting',
+         '100351': 'Monitoring was stopped on an always-on machine', '100445': 'Sysmon settings were changed on your PC',
+         '100302': 'Windows account created or turned on', '92213': 'A program file was saved in a risky folder',
+         '92058': 'A Windows compatibility fix was run', '61618': 'svchost.exe started in an unusual way',
+         '40101': 'A built-in server account was used',
+         '61632': 'smss.exe started in an unusual way', '61634': 'A taskhost program started in an unusual way',
+         '61638': 'dllhost.exe started in an unusual way', '61640': 'explorer.exe started in an unusual way'}
+WINDOWS_TOOLS = {'powershell.exe': 'PowerShell', 'pwsh.exe': 'PowerShell', 'cmd.exe': 'Command Prompt', 'msiexec.exe': 'Windows Installer',
+                 'explorer.exe': 'File Explorer', 'services.exe': 'Windows Services', 'mmc.exe': 'Windows Management Console'}
+
+def base(path, n=44):
+    name = re.sub(r'[^\x20-\x7e]', '?', re.split(r'[\\/]', tidy(path))[-1])
+    return shorten(redact(name), n) or 'unknown'
+
+def who(path):
+    path = tidy(path or '')
+    name = base(path)
+    if re.match(r'(?i)^C:\\Windows\\(System32|SysWOW64|explorer\.exe$)', path):
+        return WINDOWS_TOOLS.get(name.lower(), 'Windows tool ' + name)
+    m = re.match(r'(?i)^C:\\Program Files(?: \(x86\))?\\([^\\]{1,30})\\', path)
+    if m and '..' not in path:
+        return re.sub(r'[^\x20-\x7e]', '?', m.group(1)) + ' program'     # only an administrator can put files there
+    if re.search(r'(?i)\\(Temp|Tmp)\\', path):
+        return name + ' (in a temp folder)'
+    if re.search(r'(?i)^~\\Downloads\\', path):
+        return name + ' (in Downloads)'
+    if path.startswith('~'):
+        return name + ' (in your user folder)'
+    return name
+
+def plain(alert):
+    rule_id = str(dig(alert, 'rule.id') or '')
+    e = dig(alert, 'data.win.eventdata')
+    e = e if isinstance(e, dict) else {}
+    def text(key, n=44):
+        v = e.get(key)
+        return shorten(redact(tidy(v)), n) if v not in (None, '', '-') else None
+    with_name = lambda key: PLAIN[rule_id] + (': ' + text(key) if text(key) else '')
+    if rule_id == '92213' and e.get('image') and e.get('targetFilename'):
+        return base(e['targetFilename'], 30) + ' saved by ' + who(e['image'])
+    if rule_id == '92058' and e.get('parentImage'):
+        return who(e['parentImage']) + ' ran a Windows compatibility fix'
+    if rule_id == '100305':
+        return with_name('serviceName')
+    if rule_id == '100302':
+        what = {'4720': 'New Windows account created', '4722': 'Windows account turned on'}.get(str(dig(alert, 'data.win.system.eventID')))
+        return (what or PLAIN[rule_id]) + (': ' + text('targetUserName') if text('targetUserName') else '')
+    if rule_id in ('100303', '100301'):
+        return with_name('targetUserName')
+    if rule_id == '40101':                # e.g. 'nobody'; which program opened the session tells a script from a person
+        user, via = first(alert, 'data.dstuser'), first(alert, 'predecoder.program_name')
+        return PLAIN[rule_id] + (': ' + base(user, 24) if user else '') + (' (by ' + base(via, 24) + ')' if via else '')
+    if rule_id in ('100320', '100391'):
+        sig = first(alert, 'data.alert.signature')
+        return PLAIN[rule_id] + (': ' + re.sub(r'^(ET|GPL) ', '', redact(tidy(sig)))[:90] if sig else '')
+    if rule_id in ('100368', '100369', '100370', '100371', '100372') and e.get('parentImage'):
+        return base(e.get('image') or 'A Windows program') + ' was started by an unexpected program: ' + who(e['parentImage'])
+    if rule_id == '100401' and e.get('image'):
+        return who(e['image']) + ' went online (malware often uses it)'
+    if rule_id == '100402' and e.get('image'):
+        return who(e['image']) + ' connected on a port hackers often use (4444)'
+    if rule_id in ('100411', '100412') and e.get('imageLoaded'):
+        return ('Unsigned driver loaded: ' if rule_id == '100411' else 'Driver with a bad signature loaded: ') + base(e['imageLoaded'])
+    if rule_id == '100426':
+        return 'Sign of a known hacking tool' + (': pipe ' + text('pipeName') if text('pipeName') else '')
+    return PLAIN.get(rule_id)
+
+def main():
+    credentials = json.loads(Path('/var/ossec/etc/golden-dome-pushover.json').read_text())
+    if sys.argv[1] == '--test':
+        send(credentials, 'Golden Dome: test', 'Test notification. Golden Dome phone alerts are configured. No incident has occurred.')
+        print('Pushover accepted the test notification.')
+        return
+    alert = json.loads(Path(sys.argv[1]).read_text())
+    rule = alert.get('rule', {})
+    rule_id = str(rule.get('id', ''))
+    if int(rule.get('level', 0)) < 12 and rule_id != '100201':
+        return
+    lines, src = details(alert)
+    state = Path('/var/ossec/queue/golden-dome-pushover')
+    with (state / 'lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        agent = alert.get('agent', {}).get('id', '000')
+        key = rule_id + ':' + str(agent) + ':' + ('' if rule_id in PER_RULE_ONLY else (src or ''))
+        window = LONG_DEDUPE.get(rule_id, 900)
+        group = key + ':prog:'
+        prog = program(alert)
+        if prog:
+            key = group + prog            # one noisy program must not mute a different one
+        database = state / 'sent.json'
+        sent = json.loads(database.read_text()) if database.exists() else {}
+        now = time.time()
+        if now - sent.get(key, 0) < window:
+            return
+        others = sum(1 for k, v in sent.items() if prog and k.startswith(group) and now - v < window)
+        if others >= PROGRAM_CAP:
+            return
+        if others == PROGRAM_CAP - 1:
+            lines.insert(0, 'Many programs are setting this off. More are muted for now: check Wazuh.')
+        kind = KINDS.get(rule_id, 'Security alert')
+        desc = rule.get('description', 'Wazuh alert')
+        if prog:
+            desc = redact(tidy(desc))
+        try:
+            name = plain(alert)
+        except Exception:                 # a name is only a name: the alert itself must always go out
+            name = None
+        raw = redact(tidy(desc))
+        desc = name or desc
+        tail = ('\nWazuh: ' + raw[:160] if name else '') + '\nRule ' + rule_id + ', severity ' + str(rule.get('level'))
+        message = (desc + '\n' + '\n'.join(lines))[:1000 - len(tail)] + tail
+        send(credentials, 'Golden Dome: ' + kind, message)
+        record({'ts': round(now, 1), 'kind': kind, 'desc': desc[:160], 'plain': bool(name), 'rule': rule_id, 'level': rule.get('level'),
+                'host': dig(alert, 'agent.name') or 'unknown', 'src': src,
+                'site': first(alert, 'data.cf_host'), 'sig': (first(alert, 'data.alert.signature') or '')[:120] or None})
+        sent = {k: v for k, v in sent.items() if now - v < 86400}
+        sent[key] = now
+        temporary = database.with_suffix('.tmp')
+        temporary.write_text(json.dumps(sent))
+        os.replace(temporary, database)
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception:
+        with open('/var/ossec/logs/integrations.log', 'a') as log:
+            log.write(time.strftime('%Y-%m-%d %H:%M:%S') + ' custom-golden-dome-pushover: delivery failed; credentials/network/service require checking\n')
+        sys.exit(1)

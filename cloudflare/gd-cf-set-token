@@ -1,0 +1,16 @@
+#!/bin/bash
+# Golden Dome (on monitor-vm): read a Cloudflare API token from stdin, store it root:gdcf 640,
+# check it, restart the edge poller. Prints status only, never the token.
+set -euo pipefail
+umask 027
+t=$(head -c 400 | LC_ALL=C sed '1s/^\xEF\xBB\xBF//' | tr -d '\r\n\t ' )   # Windows PowerShell prepends a BOM
+if [ ${#t} -lt 30 ]; then echo "no token received"; exit 1; fi
+printf '%s' "$t" > /etc/gd-cloudflare/api-token.new
+unset t
+chgrp gdcf /etc/gd-cloudflare/api-token.new
+chmod 640 /etc/gd-cloudflare/api-token.new
+mv /etc/gd-cloudflare/api-token.new /etc/gd-cloudflare/api-token
+echo "token stored"
+runuser -u gdcf -- python3 -I /opt/gd-cf-edge/gd_cf_edge.py --check 2>&1 | grep -v -i bearer || true
+systemctl restart gd-cf-edge
+echo "poller: $(systemctl is-active gd-cf-edge)"

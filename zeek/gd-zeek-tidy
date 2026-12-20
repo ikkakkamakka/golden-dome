@@ -1,0 +1,12 @@
+#!/bin/bash
+# Golden Dome: pack Zeek's finished logs, delete them after 14 days, and never keep more than 10 GB (oldest go first).
+set -euo pipefail
+D=${1:-/var/log/gd-zeek/archive} DAYS=${2:-14} MAX=${3:-10000000000}
+cd "$D"
+find . -maxdepth 1 -type f -name '*.log' -mmin +5 -exec gzip -q {} +
+find . -maxdepth 1 -type f -mmin +$((DAYS * 1440)) -delete
+total=$(find . -maxdepth 1 -type f -printf '%s\n' | awk '{s+=$1} END {printf "%d", s}')
+while [ "$total" -gt "$MAX" ]; do
+  read -r _ size name < <(find . -maxdepth 1 -type f -printf '%T@ %s %p\n' | sort -n) || break
+  rm -f -- "$name"; total=$((total - size))
+done

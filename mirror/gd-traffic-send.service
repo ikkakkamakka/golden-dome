@@ -1,0 +1,9 @@
+[Unit]
+Description=Golden Dome: send traffic amounts to the threat map
+
+[Service]
+EnvironmentFile=-/etc/golden-dome/golden-dome.env
+Type=oneshot
+ExecStart=/opt/gd-mirror/gd_traffic_send.py
+TimeoutStartSec=28
+Nice=10

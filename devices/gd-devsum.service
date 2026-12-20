@@ -1,0 +1,47 @@
+[Unit]
+Description=Golden Dome: per-device summary of the last 24 hours for the threat map (reads only)
+OnSuccess=gd-devsum-send.service
+
+[Service]
+EnvironmentFile=-/etc/golden-dome/golden-dome.env
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/gd-devsum/gd_devsum.py build
+TimeoutStartSec=240
+StateDirectory=gd-devsum
+StateDirectoryMode=0700
+RuntimeDirectory=gd-devsum
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+UMask=0077
+# reads the Zeek and router records (owned by their own users) and nothing else; no network at all
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+AmbientCapabilities=
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+InaccessiblePaths=-/var/ossec -/etc/pve -/root -/etc/gd-devices -/var/log/gd-mirror -/var/log/suricata -/var/lib/vz -/dev/disk
+MemoryMax=400M
+CPUQuota=50%
+Nice=15
+IOSchedulingClass=idle

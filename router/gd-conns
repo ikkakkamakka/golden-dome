@@ -1,0 +1,43 @@
+#!/bin/sh
+# Golden Dome: say which home device is behind each internet connection. Installed as /usr/sbin/gd-conns on the router by setup.sh.
+# Called over SSH by gd-devices on golden-dome with a key that can run only this script. It reads two lists and changes
+# nothing; whatever the caller asks for is ignored. Looks every 4 seconds and prints only connections that are new:
+#   C <tcp|udp> <device> <port on the internet side> <other address> <other port> <out|in>
+#   N <device> <name>      a name a device gave itself (DHCP)
+#   .                      still here, every 30 seconds
+# Ends by itself after 6 hours; the caller then connects again, so a lost connection never leaves it running for long.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+unset SSH_ORIGINAL_COMMAND
+exec nice -n 10 awk '
+function home(a) { return a ~ /^GD_LAN_RE/ }      # your home network; filled in by setup.sh from GD_LAN
+function say(k) { now[k] = 1; if (!(k in old)) print "C " k }
+BEGIN {
+  F = "/proc/net/nf_conntrack"; L = "/tmp/dhcp.leases"
+  for (turn = 0; turn < 5400; turn++) {
+    if (turn % 15 == 0) {
+      while ((getline line < L) > 0) { split(line, w, " "); if (home(w[3]) && w[4] != "*") print "N " w[3] " " w[4] }
+      close(L)
+    }
+    while ((getline line < F) > 0) {
+      if (substr(line, 1, 4) != "ipv4" || index(line, "src=127.")) continue
+      n = split(line, w, " "); s = 0
+      if (w[3] != "tcp" && w[3] != "udp") continue
+      for (i = 5; i <= n; i++) {
+        if (w[i] ~ /^src=/) src[++s] = substr(w[i], 5)
+        else if (w[i] ~ /^dst=/) dst[s] = substr(w[i], 5)
+        else if (w[i] ~ /^sport=/) sp[s] = substr(w[i], 7)
+        else if (w[i] ~ /^dport=/) dp[s] = substr(w[i], 7)
+      }
+      if (s != 2) continue
+      if (home(src[1]) && !home(dst[1]) && dst[2] != src[1]) say(w[3] " " src[1] " " dp[2] " " dst[1] " " dp[1] " out")
+      else if (!home(src[1]) && home(src[2]) && src[2] != dst[1]) say(w[3] " " src[2] " " dp[1] " " src[1] " " sp[1] " in")
+      else if (!home(src[1]) && src[1] !~ /^127\./ && src[1] == dst[2] && !home(dst[1])) say(w[3] " router " sp[1] " " dst[1] " " dp[1] " out")
+    }
+    close(F)
+    for (k in old) delete old[k]
+    for (k in now) { old[k] = 1; delete now[k] }
+    if (turn % 8 == 0) print "."
+    fflush()
+    if (system("sleep 4") != 0) exit
+  }
+}'

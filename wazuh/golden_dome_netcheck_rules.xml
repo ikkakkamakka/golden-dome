@@ -1,0 +1,14 @@
+<!-- Golden Dome network check: lines from /var/log/golden-dome/netcheck.json (setup/gd_netcheck.py). IDs 100460-100461.
+     Level 10: shows on the map and dashboard, no phone push. -->
+<group name="golden_dome,golden_dome_netcheck,">
+  <rule id="100461" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="gd_net">\.+</field>
+    <description>Golden Dome: network matches the settings again</description>
+  </rule>
+  <rule id="100460" level="10">
+    <if_sid>100461</if_sid>
+    <field name="gd_net">^changed$</field>
+    <description>Golden Dome: your network changed ($(what)). Run setup again.</description>
+  </rule>
+</group>

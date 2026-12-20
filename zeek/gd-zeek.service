@@ -1,0 +1,50 @@
+[Unit]
+Description=Golden Dome: Zeek, a diary of internet connections from the copied router traffic (log only)
+BindsTo=gd-mirror.service
+After=gd-mirror.service
+
+[Service]
+EnvironmentFile=-/etc/golden-dome/golden-dome.env
+User=gdzeek
+Group=gdzeek
+WorkingDirectory=/var/log/gd-zeek/current
+# skip what neighbours on the upstream network say to each other
+ExecStart=/opt/zeek/bin/zeek -i af_packet::gdmirror0 -f "not ether multicast and not (src net 192.168.0.0/22 and dst net 192.168.0.0/22)" /etc/gd-zeek/gd.zeek
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=60
+LogsDirectory=gd-zeek gd-zeek/current gd-zeek/archive
+LogsDirectoryMode=0700
+UMask=0077
+# It reads whatever strangers send, so it can listen and write its own log, and nothing else. No internet or network access.
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+IPAddressDeny=any
+RestrictAddressFamilies=AF_PACKET AF_NETLINK AF_UNIX AF_INET
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+InaccessiblePaths=-/var/ossec -/etc/pve -/root -/var/log/gd-mirror -/var/log/suricata
+# The map and the virtual machine go first.
+MemoryMax=3G
+CPUQuota=100%
+CPUWeight=20
+Nice=10
+
+[Install]
+WantedBy=gd-mirror.service

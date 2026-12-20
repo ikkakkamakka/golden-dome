@@ -1,0 +1,12 @@
+[Unit]
+Description=Golden Dome disk guard (keeps the Wazuh archive from filling the disk)
+
+[Service]
+EnvironmentFile=-/etc/golden-dome/golden-dome.env
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/gd-diskguard/gd_diskguard.py
+StateDirectory=gd-diskguard
+StateDirectoryMode=0755
+LogsDirectory=gd-diskguard
+LogsDirectoryMode=0750
+Nice=10

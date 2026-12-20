@@ -1,0 +1,20 @@
+[Unit]
+Description=Golden Dome: pack and delete old Zeek logs
+
+[Service]
+EnvironmentFile=-/etc/golden-dome/golden-dome.env
+Type=oneshot
+User=gdzeek
+Group=gdzeek
+ExecStart=/usr/local/sbin/gd-zeek-tidy
+UMask=0077
+Nice=15
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/log/gd-zeek
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+CapabilityBoundingSet=

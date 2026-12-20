@@ -1,0 +1,10 @@
+[Unit]
+Description=Golden Dome: refresh the attacker lists once a day
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1d
+RandomizedDelaySec=20min
+
+[Install]
+WantedBy=timers.target

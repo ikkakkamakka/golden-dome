@@ -1,0 +1,10 @@
+[Unit]
+Description=Golden Dome: refresh clouds and space weather every half hour
+
+[Timer]
+OnBootSec=4min
+OnUnitActiveSec=30min
+RandomizedDelaySec=3min
+
+[Install]
+WantedBy=timers.target

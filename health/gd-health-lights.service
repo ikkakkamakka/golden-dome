@@ -1,0 +1,9 @@
+[Unit]
+Description=Golden Dome: host health for the threat map's lights
+After=network-online.target
+
+[Service]
+EnvironmentFile=-/etc/golden-dome/golden-dome.env
+Type=oneshot
+ExecStart=/usr/local/sbin/gd-health-lights
+TimeoutStartSec=55

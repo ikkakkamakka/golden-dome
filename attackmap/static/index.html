@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Golden Dome">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<title>Golden Dome // Threat Map</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div id="globe"></div>
+<div class="vignette"></div>
+
+<header class="frame tl brand" style="--c:var(--amber);--c2:var(--lav)">
+  <div class="logo"><span class="dome"></span></div>
+  <div class="title">
+    <div class="name"><div class="op" role="img" aria-label="Operation"><svg viewBox="0 0 10 14"><path d="M4 1.3H3.3L1.3 3.3V10.7L3.3 12.7H4M6 1.3H6.7L8.7 3.3V10.7L6.7 12.7H6"/></svg><svg viewBox="0 0 10 14"><path d="M1.3 0V14M3.6 1.3H6.7L8.7 3.3V5.7L6.7 7.7H3.6"/></svg><svg viewBox="0 0 10 14"><path d="M1.3 0V14M3.6 1.3H9.4M3.6 7H8.4M3.6 12.7H9.4"/></svg><svg viewBox="0 0 10 14"><path d="M1.3 0V14M3.6 1.3H6.7L8.7 3.3V5.7L6.7 7.7H3.6M5.4 8.9L8.6 14"/></svg><svg viewBox="0 0 10 14"><path d="M1.3 14V3.3L3.3 1.3H4M6 1.3H6.7L8.7 3.3V14M3.6 8.6H6.4"/></svg><svg viewBox="0 0 10 14"><path d="M0 1.3H10M5 3.6V14"/></svg><svg viewBox="0 0 2.6 14"><path d="M1.3 0V14"/></svg><svg viewBox="0 0 10 14"><path d="M4 1.3H3.3L1.3 3.3V10.7L3.3 12.7H4M6 1.3H6.7L8.7 3.3V10.7L6.7 12.7H6"/></svg><svg viewBox="0 0 10 14"><path d="M1.3 0V14M8.7 0V14M3.4 2.2L6.6 11.8"/></svg></div><h1>GOLDEN DOME</h1></div>
+    <div class="sub">PLANETARY DEFENSE GRID <em>//</em> THREAT MAP</div>
+  </div>
+  <div class="clockbox">
+    <div class="sd"><span>STARDATE</span><b id="stardate">-----.-</b></div>
+    <div id="clock">--:--:--</div>
+    <div class="dl"><span id="date" class="sub"></span><span id="status" class="pill wait">LINKING</span></div>
+  </div>
+</header>
+
+<nav id="layers" class="layers">
+  <button data-layer="all" style="--c:var(--peach)">ALL</button>
+  <button data-layer="home" style="--c:var(--amber)">HOME</button>
+  <button data-layer="edge" style="--c:var(--silver)">CF EDGE</button>
+  <button id="replay-btn" class="rp-btn" style="--c:var(--rust)">▶ REPLAY 24H</button>
+  <button id="view-btn" class="view-btn" style="--c:var(--peri)">◎ VIEW: TRACK</button>
+</nav>
+
+<section class="frame tr counters" style="--c:var(--peri);--c2:var(--lav)">
+  <h2>TACTICAL</h2>
+  <div class="counter" style="--k:var(--amber)"><div class="num" id="c-home">0</div><div class="lbl">HOME · 24H</div></div>
+  <div class="counter" style="--k:var(--silver)"><div class="num" id="c-edge">0</div><div class="lbl">CF EDGE · 24H</div></div>
+  <div class="counter" style="--k:var(--peach)"><div class="num" id="c-ips">0</div><div class="lbl">SOURCES</div></div>
+  <div class="counter" style="--k:var(--lav)"><div class="num" id="c-countries">0</div><div class="lbl">NATIONS</div></div>
+  <div class="counter" style="--k:var(--peri)"><div class="num small" id="c-last">—</div><div class="lbl">LAST CONTACT</div></div>
+</section>
+
+<aside class="frame tr comms" style="--c:var(--rust);--c2:var(--amber)">
+  <h2>COMMS · PHONE ALERTS SENT</h2>
+  <ul id="pushes"></ul>
+</aside>
+
+<div id="view-tag" class="view-tag home"></div>
+
+<div id="intrusion" class="intrusion hidden">
+  <div class="ia-head"><span class="ia-icon" id="ia-icon">⚠</span><span id="ia-title">INTRUSION ALERT</span><span id="ia-when"></span></div>
+  <div id="ia-desc" class="ia-desc"></div>
+  <div id="ia-meta" class="ia-meta"></div>
+  <div class="ia-foot" id="ia-foot">DEFENSES PENETRATED · SEVERITY 12+ · PHONE ALERT ISSUED</div>
+</div>
+
+<div id="defense" class="defense off"><b id="df-title">ACTIVE DEFENSE</b><span id="df-text">LINKING</span></div>
+
+<div id="incoming" class="incoming hidden"><div class="in-cap">INCOMING</div>
+  <div class="in-body"><b id="in-title">TRANSMISSION</b><span id="in-desc"></span></div><div class="in-end"></div></div>
+
+<aside class="frame tr feed" style="--c:var(--lav);--c2:var(--peri)">
+  <h2>SENSOR LOG</h2>
+  <ul id="feed"></ul>
+</aside>
+
+<section class="frame tl legend" style="--c:var(--peri);--c2:var(--amber)">
+  <h2>THREAT CLASS</h2>
+  <span><i class="k-blocked"></i>BLOCKED BY ROUTER</span>
+  <span><i class="k-ids"></i>IDS DETECTION</span>
+  <span><i class="k-auth"></i>LOGIN ATTACK · REPEATED = JET</span>
+  <span><i class="k-critical"></i>BREACH · HYPERSONIC STRIKE</span>
+  <span><i class="k-laser"></i>ORBITAL LASER · ROUTER BLOCK CONFIRMED</span>
+  <span><i class="k-out"></i>OUTBOUND TO FLAGGED HOST</span>
+  <span><i class="k-neighbor"></i>UPSTREAM NEIGHBOR</span>
+  <span><i class="k-edge"></i>STOPPED BY CLOUDFLARE</span>
+  <span><i class="k-mine"></i>OUR OWN TRAFFIC</span>
+  <span class="attr">GEO DATA · DB-IP.COM</span>
+</section>
+
+<section class="frame bl tops" style="--c:var(--amber);--c2:var(--rust)">
+  <div>
+    <h2>ORIGIN ANALYSIS</h2>
+    <ul id="top-countries" class="bars"></ul>
+  </div>
+  <div>
+    <h2>TARGETED SYSTEMS</h2>
+    <ul id="top-ports" class="bars"></ul>
+  </div>
+</section>
+
+<div id="replay" class="replay hidden">
+  <div class="rp-cap">TEMPORAL<br>REPLAY</div>
+  <div class="rp-body">
+    <div class="rp-head"><span id="rp-clock">--</span><span id="rp-jump"></span>
+      <span class="rp-n"><b id="rp-count">0</b> / <span id="rp-total">0</span></span></div>
+    <div class="rp-track"><div id="rp-fill"></div><div id="rp-ticks"></div></div>
+    <div class="rp-scale"><span>−24H</span><span>−18H</span><span>−12H</span><span>−6H</span><span>NOW</span></div>
+  </div>
+  <div class="rp-endcap"></div>
+</div>
+
+<div id="quiet" class="quiet hidden">
+  <div class="q1">ALL SHIELDS HOLDING</div>
+  <div class="q2">No hostile contacts in the last 24 hours</div>
+</div>
+
+<div class="credit">JET, AIM-120 + LAUNCHER: <a href="https://sketchfab.com/Jeyhun1985">JEYHUN1985</a> · BREACH MISSILE + TRUCK: AFTER <a href="https://sketchfab.com/3d-models/hwasong-17-missile-8e799057b0a645a2ae238ed19deace3a">CHENZOSS</a>, BOTH MODIFIED · <a href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · SATELLITE + ISS: NASA · ORBIT: CELESTRAK · EARTH: <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">NASA EARTH OBSERVATORY</a> · WEATHER: MODIFIED EUMETSAT DATA 2026, NOAA, NASA, NSIDC · LISTS: SPAMHAUS, SANS ISC · <a href="/static/models/credits.html">DETAILS</a></div>
+<script src="/static/vendor/globe.gl.min.js"></script>
+<script type="module" src="/static/app.js"></script>
+<style>.tops ul.bars { max-height: calc(var(--u) * 8.6); overflow: hidden; }</style>
+<link rel="stylesheet" href="/static/mobile.css">
+<link rel="stylesheet" href="/static/devices.css">
+<script src="/static/devices.js" defer></script>
+<link rel="stylesheet" href="/static/pages.css">
+<script src="/static/pages.js" defer></script>
+<script src="/static/mobile.js" defer></script>
+</body>
+</html>

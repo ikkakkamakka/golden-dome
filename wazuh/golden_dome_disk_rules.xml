@@ -1,0 +1,18 @@
+<!-- Golden Dome disk guard on monitor-vm: lines from /var/log/gd-diskguard/events.json. IDs 100385-100387. Level 12 = phone. -->
+<group name="golden_dome,golden_dome_disk,">
+  <rule id="100387" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="gd_disk">\.+</field>
+    <description>Golden Dome: monitor disk back to normal, full event archive on again</description>
+  </rule>
+  <rule id="100385" level="12">
+    <if_sid>100387</if_sid>
+    <field name="gd_disk">^low$</field>
+    <description>Golden Dome: monitor disk low ($(free_gb) GB free), oldest archive days deleted</description>
+  </rule>
+  <rule id="100386" level="12">
+    <if_sid>100387</if_sid>
+    <field name="gd_disk">^paused$</field>
+    <description>Golden Dome: monitor disk nearly full ($(free_gb) GB free), full event archive paused</description>
+  </rule>
+</group>

@@ -1,0 +1,134 @@
+<!-- Golden Dome: lower known-normal Sysmon alerts on WORKSTATION to level 3 (recorded, not pushed).
+     Each needs the genuine full path AND the normal command line. "Parent missing" happens when the
+     parent started before Sysmon at boot. A present but wrong parent still raises the stock level 12 alert. -->
+<group name="golden_dome,sysmon_tuning,windows,">
+  <rule id="100360" level="3">
+    <if_sid>92213</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\+Windows\\+(System32|SysWOW64)\\+WindowsPowerShell\\+v1\.0\\+powershell\.exe$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\\+AppData\\+Local\\+Temp\\+__PSScriptPolicyTest_[a-z0-9]{8}\.[a-z0-9]{3}\.ps1$</field>
+    <description>Golden Dome: PowerShell startup policy test file (normal)</description>
+  </rule>
+  <rule id="100361" level="3">
+    <if_sid>92213</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\+Users\\+[^\\]+\\+AppData\\+Local\\+Microsoft\\+WinGet\\+Links\\+uv\.exe$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)^C:\\+Users\\+[^\\]+\\+AppData\\+Local\\+Temp\\+\.tmp\w{6}\\+uv-trampoline-\d+\.exe$</field>
+    <description>Golden Dome: uv Python tool launcher file (normal)</description>
+  </rule>
+  <rule id="100362" level="3">
+    <if_sid>61618</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\+Windows\\+System32\\+svchost\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)^C:\\+Windows\\+System32\\+svchost\.exe -k \w+( -p)?( -s \w+)?$</field>
+    <field name="win.eventdata.integrityLevel">^System$</field>
+    <description>Golden Dome: Windows service host at boot, parent not recorded (normal)</description>
+  </rule>
+  <rule id="100363" level="3">
+    <if_sid>61632</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\+Windows\\+System32\\+smss\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)^\\+SystemRoot\\+System32\\+smss\.exe [0-9a-f]{8} [0-9a-f]{8}( |$)</field>
+    <description>Golden Dome: Windows session manager starting a sign-in session (normal)</description>
+  </rule>
+  <rule id="100364" level="3">
+    <if_sid>61634</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\+Windows\\+System32\\+backgroundTaskHost\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)backgroundTaskHost\.exe\W+-ServerName:[\w.]+$</field>
+    <description>Golden Dome: Windows app background task, parent not recorded (normal)</description>
+  </rule>
+  <rule id="100365" level="3">
+    <if_sid>61638</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\+Windows\\+(System32|SysWOW64)\\+dllhost\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)dllhost\.exe\W+Processid:\{[0-9a-f-]{36}\}$</field>
+    <description>Golden Dome: Windows COM host, parent not recorded (normal)</description>
+  </rule>
+  <rule id="100366" level="3">
+    <if_sid>61640</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\+Windows\\+explorer\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)explorer\.exe\W+factory,\{[0-9a-f-]{36}\} -Embedding$</field>
+    <description>Golden Dome: Explorer COM window, parent not recorded (normal)</description>
+  </rule>
+  <rule id="100367" level="3">
+    <if_sid>61640</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\+Windows\\+explorer\.exe$</field>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)^C:\\+Program Files\\+PowerToys\\+PowerToys\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)explorer\.exe\W+x-cmdpal://background$</field>
+    <description>Golden Dome: PowerToys Command Palette start (normal)</description>
+  </rule>
+  <!-- Guards: Wazuh checks higher levels first, so a recorded but unexpected parent always lands here (level 12, pushed)
+       and only events with no recorded parent reach 100362-100366. Separate ids keep phone de-duplication separate. -->
+  <rule id="100368" level="12">
+    <if_sid>61618</if_sid>
+    <field name="win.eventdata.parentImage" type="pcre2">\S</field>
+    <description>Golden Dome: svchost.exe started by an unexpected program: $(win.eventdata.parentImage)</description>
+    <mitre><id>T1055</id></mitre>
+  </rule>
+  <rule id="100369" level="12">
+    <if_sid>61632</if_sid>
+    <field name="win.eventdata.parentImage" type="pcre2">\S</field>
+    <description>Golden Dome: smss.exe started by an unexpected program: $(win.eventdata.parentImage)</description>
+    <mitre><id>T1055</id></mitre>
+  </rule>
+  <rule id="100370" level="12">
+    <if_sid>61634</if_sid>
+    <field name="win.eventdata.parentImage" type="pcre2">\S</field>
+    <description>Golden Dome: taskhost started by an unexpected program: $(win.eventdata.parentImage)</description>
+    <mitre><id>T1055</id></mitre>
+  </rule>
+  <rule id="100371" level="12">
+    <if_sid>61638</if_sid>
+    <field name="win.eventdata.parentImage" type="pcre2">\S</field>
+    <description>Golden Dome: dllhost.exe started by an unexpected program: $(win.eventdata.parentImage)</description>
+    <mitre><id>T1055</id></mitre>
+  </rule>
+  <rule id="100372" level="12">
+    <if_sid>61640</if_sid>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)^(?!C:\\+Program Files\\+PowerToys\\+PowerToys\.exe$)\S</field>
+    <description>Golden Dome: explorer.exe started by an unexpected program: $(win.eventdata.parentImage)</description>
+    <mitre><id>T1055</id></mitre>
+  </rule>
+  <rule id="100373" level="3">
+    <if_sid>92213</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\+Program Files \(x86\)\\+Microsoft Visual Studio\\+Installer\\+resources\\+app\\+ServiceHub\\+Services\\+Microsoft\.VisualStudio\.Setup\.Service\\+BackgroundDownload\.exe$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)^C:\\+Users\\+[^\\]+\\+AppData\\+Local\\+Temp\\+[a-z0-9]{8}\.[a-z0-9]{3}\\+[^:]+\.(dll|exe|ps1)$</field>
+    <description>Golden Dome: Visual Studio updater unpacking its own update (normal)</description>
+  </rule>
+  <rule id="100374" level="3">
+    <if_sid>92058</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\+Windows\\+System32\\+sdbinst\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)^C:\\+Windows\\+System32\\+sdbinst\.exe -m -bg$</field>
+    <field name="win.eventdata.parentImage" type="pcre2">(?i)^C:\\+Windows\\+System32\\+svchost\.exe$</field>
+    <field name="win.eventdata.parentCommandLine" type="pcre2">(?i)^C:\\+Windows\\+System32\\+svchost\.exe -k LocalSystemNetworkRestricted -p -s PcaSvc$</field>
+    <field name="win.eventdata.integrityLevel">^System$</field>
+    <description>Golden Dome: Windows compatibility service routine hourly task (normal)</description>
+  </rule>
+  <!-- Autodesk's updater. 7za.exe sits in Program Files, so only an administrator can replace it. -->
+  <rule id="100375" level="3">
+    <if_sid>92213</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\+Program Files\\+Autodesk\\+AdODIS\\+V1\\+Setup\\+7za\.exe$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)^C:\\+Users\\+[^\\]+\\+AppData\\+Local\\+Temp\\+(odis_download_dest\\+[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\+ODIS\\+AdODIS-installer|([0-9a-f]{4}(-[0-9a-f]{4}){3}\\+)?\{[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\}\\+x(64|86)\\+\w+\\+(Adsk[\w-]+|InstallCustomAction))\.exe$</field>
+    <description>Golden Dome: Autodesk updater unpacking its own update (normal)</description>
+  </rule>
+  <!-- Visual Studio's updater also runs from a copy of itself in Temp, which a program running as the user could imitate:
+       only this one Microsoft tool name is accepted from there. -->
+  <rule id="100376" level="3">
+    <if_sid>92213</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\+(Program Files \(x86\)\\+Microsoft Visual Studio\\+Installer|Users\\+[^\\]+\\+AppData\\+Local\\+Temp\\+[a-z0-9]{8}\.[a-z0-9]{3})\\+resources\\+app\\+ServiceHub\\+Services\\+Microsoft\.VisualStudio\.Setup\.Service\\+BackgroundDownload\.exe$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)^C:\\+Users\\+[^\\]+\\+AppData\\+Local\\+Temp\\+[a-z0-9]{8}\\+Microsoft\.Build\.UnGAC\.[0-9A-F]{20}\\+Microsoft\.Build\.UnGAC\.exe$</field>
+    <description>Golden Dome: Visual Studio updater unpacking its UnGAC tool (normal)</description>
+  </rule>
+  <!-- Codex's own PowerShell (inside its protected Windows app folder, publisher id 3k8sg7r9htsxt) writes the same
+       empty startup policy test file as Windows PowerShell does (see 100360). Only that exact program, file name and folder. -->
+  <rule id="100377" level="3">
+    <if_sid>92213</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\+Program Files\\+WindowsApps\\+OpenAI\.CodexPrimaryRuntime[\w.-]*_x64__3k8sg7r9htsxt\\+dependencies\\+native\\+powershell\\+pwsh\.exe$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)^C:\\+Users\\+[^\\]+\\+AppData\\+Local\\+Temp\\+__PSScriptPolicyTest_[a-z0-9]{8}\.[a-z0-9]{3}\.ps1$</field>
+    <description>Golden Dome: Codex PowerShell startup policy test file (normal)</description>
+  </rule>
+  <!-- Each Claude desktop app update reinstalls its background service from the app's protected Windows app folder
+       (publisher id pzs8sxrjxfjjc). Recorded, no phone alert. Any other name, file or folder still raises 100305. -->
+  <rule id="100378" level="3">
+    <if_sid>100305</if_sid>
+    <field name="win.eventdata.serviceName" type="pcre2">^Claude$</field>
+    <field name="win.eventdata.accountName" type="pcre2">^LocalSystem$</field>
+    <field name="win.eventdata.imagePath" type="pcre2">(?i)^\\*"?C:\\+Program Files\\+WindowsApps\\+Claude_[0-9.]+_x64__pzs8sxrjxfjjc\\+app\\+resources\\+cowork-svc\.exe\\*"?$</field>
+    <description>Golden Dome: Claude desktop app update reinstalled its service (normal)</description>
+  </rule>
+</group>

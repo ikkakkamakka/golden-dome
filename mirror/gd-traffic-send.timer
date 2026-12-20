@@ -1,0 +1,10 @@
+[Unit]
+Description=Golden Dome: send traffic amounts to the threat map every 30 seconds
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=30s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

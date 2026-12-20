@@ -1,0 +1,8 @@
+# Golden Dome local Suricata rules (Proxmox host, vmbr0). SIDs 9100000-9100099.
+# Stock ET SCAN rules only match $EXTERNAL_NET -> $HOME_NET, so a LAN device scanning other LAN devices
+# (lateral movement) was invisible. These rules watch LAN -> LAN traffic.
+# Ports in the list below are normal LAN services; connection attempts to anything else count toward a scan.
+
+# Many TCP connection attempts to unusual ports from one LAN host. Alerts at most once a minute per source.
+alert tcp $HOME_NET any -> $HOME_NET ![22,53,80,135,139,443,445,631,1514,1515,3128,3389,5357,5900:5999,8006,8080,8088,8443,9100,9200,55000] (msg:"GOLDEN DOME internal port scan - many connection attempts to unusual ports"; flow:stateless; flags:S,CE; threshold:type both, track by_src, count 20, seconds 60; classtype:attempted-recon; sid:9100001; rev:1;)
+

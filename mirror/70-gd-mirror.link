@@ -1,0 +1,9 @@
+# Golden Dome: the USB-C network adapter (ASIX AX88179B) gets this fixed name, matched by its own hardware address,
+# so no other adapter is ever picked up by accident.
+[Match]
+# CHANGE THIS to your mirror adapter's MAC address (ip link)
+PermanentMACAddress=02:00:00:00:00:01
+
+[Link]
+NamePolicy=
+Name=gdmirror0

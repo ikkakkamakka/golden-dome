@@ -1,0 +1,10 @@
+[Unit]
+Description=Golden Dome: look for new snow and ice data every four hours
+
+[Timer]
+OnBootSec=8min
+OnUnitActiveSec=4h
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

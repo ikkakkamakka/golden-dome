@@ -1,0 +1,125 @@
+<!-- Golden Dome: show Sysmon event types that Wazuh hides by default (its base rules for them are level 0).
+     Level 3-10 = dashboard only. Level 12 = phone. IDs 100400-100449. Paths in events use doubled backslashes.
+     DNS lookups are only shown for script and system tools, so ordinary browsing is not listed. -->
+<group name="golden_dome,sysmon_events,windows,">
+
+  <!-- Network connections (event 3) -->
+  <rule id="100400" level="3">
+    <if_sid>61605</if_sid>
+    <description>Sysmon: $(win.eventdata.image) connected to $(win.eventdata.destinationIp) port $(win.eventdata.destinationPort)</description>
+  </rule>
+  <rule id="100401" level="12">
+    <if_sid>61605</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(mshta|regsvr32|certutil|wscript|cscript|cmstp|bitsadmin|hh|regsvcs|notepad|infDefaultInstall|ieexec)\.exe$</field>
+    <field name="win.eventdata.destinationIp" type="pcre2">(?i)^(?!10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|2(2[4-9]|[34]\d|5[0-5])\.|f[cdef]|0:0:0:0:0:0:0:[01]$|::1?$)[0-9a-f]</field>
+    <description>Golden Dome: Windows tool often abused by malware connected to the internet: $(win.eventdata.image)</description>
+    <mitre><id>T1218</id></mitre>
+  </rule>
+  <rule id="100402" level="12">
+    <if_sid>61605,92101,92108</if_sid>
+    <field name="win.eventdata.destinationPort">^4444$</field>
+    <description>Golden Dome: connection on a port commonly used by hacking tools (4444): $(win.eventdata.image)</description>
+    <mitre><id>T1571</id></mitre>
+  </rule>
+
+  <!-- Stock level 0 rules catch PowerShell and remote desktop connections before 100400 does. -->
+  <rule id="100403" level="3">
+    <if_sid>92101,92108</if_sid>
+    <description>Sysmon: $(win.eventdata.image) connected to $(win.eventdata.destinationIp) port $(win.eventdata.destinationPort)</description>
+  </rule>
+
+  <!-- Drivers (event 6; Microsoft- and Intel-signed ones are not recorded) -->
+  <rule id="100410" level="3">
+    <if_sid>61608</if_sid>
+    <description>Sysmon: driver loaded: $(win.eventdata.imageLoaded)</description>
+  </rule>
+  <rule id="100411" level="12">
+    <if_sid>61608</if_sid>
+    <field name="win.eventdata.signed" type="pcre2">(?i)^false$</field>
+    <description>Golden Dome: unsigned driver loaded: $(win.eventdata.imageLoaded)</description>
+    <mitre><id>T1014</id></mitre>
+  </rule>
+  <rule id="100412" level="12">
+    <if_sid>61608</if_sid>
+    <field name="win.eventdata.signatureStatus" type="pcre2">(?i)revoked|bad|invalid</field>
+    <description>Golden Dome: driver with a bad signature loaded: $(win.eventdata.imageLoaded)</description>
+    <mitre><id>T1014</id></mitre>
+  </rule>
+
+  <!-- Code started inside another program (event 8). Stock rules push for explorer, lsass and mstsc targets. -->
+  <rule id="100415" level="10">
+    <if_sid>61610</if_sid>
+    <description>Sysmon: $(win.eventdata.sourceImage) started code inside $(win.eventdata.targetImage)</description>
+    <mitre><id>T1055</id></mitre>
+  </rule>
+
+  <!-- Downloads (event 15) -->
+  <rule id="100420" level="3">
+    <if_sid>61617</if_sid>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i):Zone\.Identifier$</field>
+    <description>Sysmon: file downloaded: $(win.eventdata.targetFilename)</description>
+  </rule>
+  <rule id="100421" level="10">
+    <if_sid>61617</if_sid>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\.(hta|jse?|vb[es]|ws[cf]|sct|scr|pif|cpl|iso|img|vhdx?|lnk|xll|chm)(:Zone\.Identifier)?$</field>
+    <description>Golden Dome: risky file type downloaded: $(win.eventdata.targetFilename)</description>
+    <mitre><id>T1204.002</id></mitre>
+  </rule>
+
+  <!-- Named pipes (events 17, 18; only suspicious names are recorded) -->
+  <rule id="100425" level="3">
+    <if_sid>61645,61646</if_sid>
+    <description>Sysmon: watched pipe name $(win.eventdata.pipeName) used by $(win.eventdata.image)</description>
+  </rule>
+  <rule id="100426" level="12">
+    <if_sid>61645,61646</if_sid>
+    <field name="win.eventdata.pipeName" type="pcre2">(?i)paexec|remcom|csexec|lsadump|cachedump|wceservicepipe|lsassw|gruntsvc|isapi_(http|dg)|MSSE-.*-server|\\(postex_|msagent_|status_[0-9a-f]{2}$)</field>
+    <description>Golden Dome: pipe name used by known hacking tools: $(win.eventdata.pipeName)</description>
+    <mitre><id>T1570</id></mitre>
+  </rule>
+
+  <!-- WMI persistence (events 19-21). Stock rules push for consumers that run a command or script. -->
+  <rule id="100430" level="10">
+    <if_sid>61647,61648,61649</if_sid>
+    <description>Sysmon: WMI event subscription changed (can be used to start programs automatically)</description>
+    <mitre><id>T1546.003</id></mitre>
+  </rule>
+
+  <!-- DNS lookups by script and system tools (event 22) -->
+  <rule id="100435" level="3">
+    <if_sid>61650</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(powershell|pwsh|cmd|rundll32|msiexec|msbuild|curl)\.exe$</field>
+    <description>Sysmon: $(win.eventdata.image) looked up $(win.eventdata.queryName)</description>
+  </rule>
+  <rule id="100436" level="10">
+    <if_sid>61650</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(mshta|regsvr32|certutil|wscript|cscript|cmstp|bitsadmin|hh|regsvcs|notepad|installutil)\.exe$</field>
+    <description>Golden Dome: Windows tool often abused by malware looked up $(win.eventdata.queryName): $(win.eventdata.image)</description>
+    <mitre><id>T1218</id></mitre>
+  </rule>
+
+  <!-- File dates changed on programs (event 2) -->
+  <rule id="100440" level="5">
+    <if_sid>61604</if_sid>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\.(exe|dll|sys)$</field>
+    <description>Sysmon: $(win.eventdata.image) changed the creation date of $(win.eventdata.targetFilename)</description>
+    <mitre><id>T1070.006</id></mitre>
+  </rule>
+
+  <!-- Sysmon itself (events 16, 4, 255) -->
+  <rule id="100445" level="12">
+    <if_sid>61644</if_sid>
+    <description>Golden Dome: Sysmon settings were changed on this PC</description>
+    <mitre><id>T1562.001</id></mitre>
+  </rule>
+  <rule id="100446" level="10">
+    <if_sid>61606</if_sid>
+    <field name="win.eventdata.state" type="pcre2">(?i)^stopped$</field>
+    <description>Golden Dome: Sysmon stopped (normal at shutdown)</description>
+    <mitre><id>T1562.001</id></mitre>
+  </rule>
+  <rule id="100447" level="5">
+    <if_sid>61655</if_sid>
+    <description>Sysmon reported an error</description>
+  </rule>
+</group>

@@ -1,0 +1,10 @@
+[Unit]
+Description=Golden Dome: listen-only port for mirrored traffic
+BindsTo=sys-subsystem-net-devices-gdmirror0.device
+After=sys-subsystem-net-devices-gdmirror0.device
+
+[Service]
+EnvironmentFile=-/etc/golden-dome/golden-dome.env
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/gd-mirror-up

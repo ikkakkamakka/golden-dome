@@ -1,0 +1,10 @@
+/var/log/gd-mirror/alerts.json /var/log/gd-mirror/suricata.log {
+	su gdmirror gdmirror
+	daily
+	maxsize 200M
+	rotate 14
+	missingok
+	notifempty
+	compress
+	copytruncate
+}

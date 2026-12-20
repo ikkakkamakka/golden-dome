@@ -1,0 +1,9 @@
+[Unit]
+Description=Golden Dome: pack and delete old Zeek logs every hour
+
+[Timer]
+OnCalendar=*:12
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

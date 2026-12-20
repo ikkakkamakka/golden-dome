@@ -1,0 +1,11 @@
+# Your own settings never go in git: only the example does
+golden-dome.env
+.env
+*.env
+!golden-dome.example.env
+
+__pycache__/
+*.pyc
+attackmap/demo-data/sky/
+reports/
+*.log

@@ -1,0 +1,51 @@
+[Unit]
+Description=Golden Dome: which home device is behind each internet connection (log only)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=-/etc/golden-dome/golden-dome.env
+User=gddevices
+Group=gddevices
+LoadCredential=key:/etc/gd-devices/key
+ExecStart=/usr/bin/python3 -I /opt/gd-devices/gd_devices.py
+Restart=always
+RestartSec=30
+LogsDirectory=gd-devices
+LogsDirectoryMode=0700
+UMask=0077
+# it can reach the router and nothing else
+# your router (GD_ROUTER): systemd cannot read it from the settings file here
+IPAddressAllow=192.168.1.2
+IPAddressDeny=any
+RestrictAddressFamilies=AF_INET AF_UNIX
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+InaccessiblePaths=-/var/ossec -/etc/pve -/root -/var/log/gd-mirror -/var/log/suricata -/var/log/gd-zeek
+MemoryMax=200M
+CPUQuota=20%
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

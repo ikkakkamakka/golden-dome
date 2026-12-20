@@ -1,0 +1,6 @@
+# Golden Dome: start listening as soon as the adapter shows up; never let USB power saving switch it off.
+SUBSYSTEM=="net", ACTION!="remove", KERNEL=="gdmirror0", TAG+="systemd", ENV{SYSTEMD_WANTS}+="gd-mirror.service"
+SUBSYSTEM=="net", ACTION!="remove", NAME=="gdmirror0", TAG+="systemd", ENV{SYSTEMD_WANTS}+="gd-mirror.service"
+SUBSYSTEM=="usb", ACTION=="add", ATTR{idVendor}=="0b95", ATTR{idProduct}=="1790", TEST=="power/control", ATTR{power/control}="on"
+# The iMac's USB-C controller (Intel Alpine Ridge) does not notice new devices while it sleeps, so keep it awake.
+SUBSYSTEM=="pci", ACTION!="remove", ATTR{vendor}=="0x8086", ATTR{device}=="0x15d4", ATTR{power/control}="on"

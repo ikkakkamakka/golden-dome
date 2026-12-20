@@ -1,0 +1,9 @@
+[Unit]
+Description=Golden Dome: send the per-device summary to the threat map
+
+[Service]
+EnvironmentFile=-/etc/golden-dome/golden-dome.env
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/gd-devsum/gd_devsum.py send
+TimeoutStartSec=40
+Nice=10

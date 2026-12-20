@@ -1,0 +1,10 @@
+[Unit]
+Description=Golden Dome: send host health to the threat map every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
