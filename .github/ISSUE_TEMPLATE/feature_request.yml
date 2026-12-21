@@ -1,0 +1,51 @@
+name: Feature idea
+description: Suggest something new or a change to how Golden Dome works
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Golden Dome has a few [house rules](https://github.com/ikkakkamakka/golden-dome/blob/main/CONTRIBUTING.md#house-rules) that keep it safe to run at home: standard-library Python only, passive watching, a never-block list that's always respected, and nothing sent outside the network unless you turn it on. Ideas that fit them are the easiest to say yes to.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: What are you trying to do, and what gets in the way today?
+      placeholder: When my ISP changes my public IP, I only find out from the alert...
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How might it work? Rough is fine.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part does it touch?
+      multiple: true
+      options:
+        - setup.sh
+        - Threat map
+        - Active defence
+        - Device watch
+        - Health lights
+        - Wazuh rules
+        - Phone alerts
+        - Support for another router (OPNsense, pfSense, MikroTik...)
+        - Docs
+        - Something else
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you've tried instead?
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - Yes, I'd like to send a pull request
+        - Maybe, with some pointers
+        - No, just suggesting

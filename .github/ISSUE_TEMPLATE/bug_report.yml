@@ -1,0 +1,82 @@
+name: Bug report
+description: Something in Golden Dome doesn't work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Issues are public.** Before you paste anything, replace your public IP, home network, device names and domain with examples such as `203.0.113.7`, `192.168.1.x` and `example.org`.
+
+        Found a **security problem**? Please don't post it here: use [private reporting](https://github.com/ikkakkamakka/golden-dome/security/advisories/new) instead.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - setup.sh (install, re-run or uninstall)
+        - Threat map
+        - Active defence (blocking at the router)
+        - Device watch
+        - Health lights
+        - Network-change alert
+        - Wazuh rules
+        - Phone alerts (Pushover)
+        - Disk guard
+        - Demo (demo.py)
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran or what you clicked, in order.
+      placeholder: |
+        1. sudo ./setup.sh --parts map
+        2. Opened http://192.168.1.x:8088
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or errors
+      description: For example `journalctl -u gd-attackmap -n 50`, or the setup output. **Swap out your own addresses first.**
+      render: text
+  - type: input
+    id: os
+    attributes:
+      label: System
+      placeholder: Debian 12, Wazuh 4.9.2
+    validations:
+      required: true
+  - type: dropdown
+    id: router
+    attributes:
+      label: Router
+      options:
+        - OpenWrt
+        - Other router (watch-only)
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Golden Dome version
+      description: The output of `git log -1 --format=%h` in your golden-dome folder.
+      placeholder: 5df4ead
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I've removed my public IP, device names, domain and anything else private from this report.
+          required: true
