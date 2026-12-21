@@ -19,6 +19,23 @@ python attackmap/demo.py
 
 Then open <http://127.0.0.1:8099>.
 
+## What you see on the map
+
+Every attack flies in from where it came from. The colour says what kind of threat it is (the MAP KEY on the page), and the weapon says what happened:
+
+| Weapon | What fires it |
+|---|---|
+| Tracer burst | Any routine attack: a probe, an IDS hit, a login try. A ×N tag means more than 5 from one place in a minute. |
+| Launch-site missile | An address that came back on 2 or more separate visits in 30 days gets a launch site and fires from it. The base grows with each return. |
+| Interceptor | The launcher beside the dome shoots a missile down when the router or Cloudflare confirmed the block. |
+| Fighter jet | 3 or more failed logins from one place within a minute. Up to 3 jets at once. |
+| Hypersonic strike | A breach: a Wazuh alert of severity 12+ aimed at home. It gets through the dome and raises the intrusion alert and the phone alert. |
+| Ballistic missile | A severity 12+ alert that isn't aimed at home: outbound, or stopped at the Cloudflare edge. |
+| Orbital laser | The satellite fires only when the router confirms a block. A misfire (the block failed) leaves the attacker marked red. |
+| Silver shield | The outer shell. Attacks Cloudflare stopped burst here and never reach the dome. |
+
+The same key is on the page under WEAPONS KEY in the left column, and in the HEALTH tab on a phone.
+
 ## What's in the kit
 
 | Folder | What it does | Runs on |
