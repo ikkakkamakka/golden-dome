@@ -84,6 +84,19 @@
   <span class="attr">GEO DATA · DB-IP.COM</span>
 </section>
 
+<!-- what each weapon on the globe means; shown in the left column (pages.js) and the phone's HEALTH tab (mobile.js) -->
+<section class="frame tl wkey" style="--c:var(--gold);--c2:var(--peri)">
+  <h2>WEAPONS KEY</h2>
+  <div><i class="w-tracer"></i><b>TRACER BURST</b><span>Any routine attack: a probe, an IDS hit, a login try. Colour = threat class. ×N tag = more than 5 from one place in a minute.</span></div>
+  <div><i class="w-site"></i><b>LAUNCH-SITE MISSILE</b><span>An address that came back on 2+ separate visits in 30 days gets a launch site and fires from it. The base grows with each return.</span></div>
+  <div><i class="w-intercept"></i><b>INTERCEPTOR</b><span>The launcher beside the dome shoots a missile down when the router or Cloudflare confirmed the block.</span></div>
+  <div><i class="w-jet">✈&#xFE0E;</i><b>FIGHTER JET</b><span>3+ failed logins from one place within a minute. Up to 3 jets at once.</span></div>
+  <div><i class="w-hyper"></i><b>HYPERSONIC STRIKE</b><span>A breach: a Wazuh alert of severity 12+ aimed at home. Gets through the dome, raises the intrusion alert and the phone alert.</span></div>
+  <div><i class="w-ballistic"></i><b>BALLISTIC MISSILE</b><span>A severity 12+ alert that isn't aimed at home: outbound, or stopped at the Cloudflare edge.</span></div>
+  <div><i class="w-laser"></i><b>ORBITAL LASER</b><span>The satellite fires only when the router confirms a block. A misfire (block failed) leaves the attacker marked red.</span></div>
+  <div><i class="w-shield"></i><b>SILVER SHIELD</b><span>The outer shell. Attacks Cloudflare stopped burst here, never reaching the dome.</span></div>
+</section>
+
 <section class="frame bl tops" style="--c:var(--amber);--c2:var(--rust)">
   <div>
     <h2>ORIGIN ANALYSIS</h2>

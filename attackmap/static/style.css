@@ -480,3 +480,23 @@ body.alarm .vignette { animation: none; box-shadow: inset 0 0 calc(var(--u)*3) r
 .credit { position: fixed; z-index: 4; right: calc(var(--u)*1.4); bottom: 2px; font: 500 10px var(--font); letter-spacing: .06em; color: #8b90a0; opacity: .7; }
 .credit a { color: inherit; text-decoration: none; }
 #fxstat { right: calc(var(--u)*59); }
+
+/* ---------------------------------------------------------------- weapons key (only inside the left column or the phone sheet) */
+.wkey { display: none; }
+#gd-side .wkey.in-side, #gdm-sheet .wkey { display: flex !important; flex-direction: column; gap: calc(var(--u)*.55);
+  font-size: calc(var(--u)*.72); letter-spacing: .06em; color: var(--ink); }
+#gdm-sheet .wkey { --u: 13px; }
+.wkey > div { display: grid; grid-template-columns: calc(var(--u)*2.6) 1fr; column-gap: calc(var(--u)*.7); align-items: center; }
+.wkey b { color: var(--c); letter-spacing: .14em; font-weight: 700; }
+.wkey span { grid-column: 2; color: var(--mute); line-height: 1.3; white-space: normal; }
+.wkey i { grid-row: span 2; align-self: center; display: block; width: calc(var(--u)*2.4); height: calc(var(--u)*.5);
+  border-radius: 99px 0 0 99px; font-style: normal; }
+.wkey .w-tracer { background: repeating-linear-gradient(90deg, var(--ids) 0 22%, transparent 22% 34%); border-radius: 0; }
+.wkey .w-site { background: linear-gradient(90deg, transparent, var(--rust) 40%, #fff2dc); height: calc(var(--u)*.4); border-radius: 0 99px 99px 0; }
+.wkey .w-intercept { background: linear-gradient(90deg, var(--gold), #fff6dc); height: calc(var(--u)*.3); border-radius: 0 99px 99px 0;
+  box-shadow: 0 0 calc(var(--u)*.5) var(--gold); }
+.wkey .w-jet { width: auto; height: auto; background: none; color: var(--auth); font-size: calc(var(--u)*1.5); line-height: 1; text-align: center; }
+.wkey .w-hyper { background: linear-gradient(90deg, transparent, var(--critical) 45%, #fff 100%); box-shadow: 0 0 calc(var(--u)*.6) var(--critical); border-radius: 0 99px 99px 0; }
+.wkey .w-ballistic { background: linear-gradient(90deg, transparent, var(--critical) 70%); height: calc(var(--u)*.35); border-radius: 0 99px 99px 0; opacity: .8; }
+.wkey .w-laser { background: linear-gradient(90deg, var(--gold), #fff6dc 50%, var(--gold)); height: calc(var(--u)*.25); border-radius: 0; box-shadow: 0 0 calc(var(--u)*.5) var(--gold); }
+.wkey .w-shield { height: calc(var(--u)*1.4); border: calc(var(--u)*.2) solid var(--silver); border-bottom: 0; border-radius: 99px 99px 0 0; background: none; }

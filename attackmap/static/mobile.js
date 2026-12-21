@@ -9,7 +9,7 @@
     { id: 'live', label: 'LIVE', icon: '≋', panels: ['#pushes', '#feed'] },
     { id: 'attackers', label: 'ATTACKERS', icon: '⌖', panels: ['#card', '.tops', '#recap'] },
     { id: 'devices', label: 'DEVICES', icon: '▦', panels: ['#devices'] },
-    { id: 'health', label: 'HEALTH', icon: '♥', panels: ['#health', '.legend'] },
+    { id: 'health', label: 'HEALTH', icon: '♥', panels: ['#health', '.legend', '.wkey'] },
   ];
   const home = new Map();          // panel -> [parent, next sibling] for putting it back
   let nav = null, sheet = null, tab = 'map';

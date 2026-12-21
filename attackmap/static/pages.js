@@ -3,7 +3,7 @@
 //            launch site or a recent attack it locks on and names it. Touch screens and the kiosk never see it.
 //   click    the dome -> HOME (devices and system health) · an attacker -> its dossier · elsewhere near attacks -> that nation.
 //            Double-click still flies back to the dome (app.js). The ⌂ HOME button opens HOME too.
-//   column   the left side holds the analysis sections (origin, targets, returning attackers, the recap, the key), each
+//   column   the left side holds the analysis sections (origin, targets, returning attackers, the recap, the two keys), each
 //            folded to a one-line header with a teaser. Click one to unfold it; one is open at a time. Left alone for
 //            90 seconds (and always on the kiosk, which has no mouse) the column unfolds them in turn, 15 seconds each.
 //   pages    one at a time, over a dimmed globe, with their own address (#attackers, #attacker/1.2.3.4 ...), so the
@@ -153,6 +153,7 @@
       const n = document.querySelector('#recap [data-f="n"]'), l = document.querySelector('#recap [data-f="nl"]');
       return n && n.textContent ? `${n.textContent} ${(l && l.textContent) || 'ATTACKS'}` : ''; } },
     { id: 'key', title: 'MAP KEY', c: 'var(--peri)', take: '.legend', tease: () => 'WHAT THE COLOURS MEAN' },
+    { id: 'weapons', title: 'WEAPONS KEY', c: 'var(--gold)', take: '.wkey', tease: () => 'WHAT FIRES WHAT' },
   ];
   function first(sel) {
     const li = document.querySelector(sel + ' li .row');
