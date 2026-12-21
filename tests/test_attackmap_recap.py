@@ -52,9 +52,16 @@ class Recap(unittest.TestCase):
         self.assertEqual((r['today']['n'], r['today']['top'], r['today']['busiest'], r['days'][0]['n']), (0, None, None, None))
 
     def test_days_follow_the_clock_change(self):
-        if gd.HOME_TZ is None:
+        try:
+            import zoneinfo
+            zone = zoneinfo.ZoneInfo('America/New_York')       # any zone with daylight saving; clocks go back on 1 Nov 2026
+        except Exception:                                      # noqa: BLE001 - no time zone data (Windows without tzdata)
             self.skipTest('no time zone data here')
-        a, b = gd.midnight(datetime.date(2026, 11, 1)), gd.midnight(datetime.date(2026, 11, 2))
+        saved, gd.HOME_TZ = gd.HOME_TZ, zone
+        try:
+            a, b = gd.midnight(datetime.date(2026, 11, 1)), gd.midnight(datetime.date(2026, 11, 2))
+        finally:
+            gd.HOME_TZ = saved
         self.assertEqual(b - a, 25 * 3600)
 
     def test_database_off(self):

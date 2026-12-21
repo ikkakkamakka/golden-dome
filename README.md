@@ -1,6 +1,6 @@
 # Golden Dome
 
-[![MIT licence](https://img.shields.io/badge/licence-MIT-f0a84a)](LICENSE) ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?logo=python&logoColor=white) ![Wazuh 4.x](https://img.shields.io/badge/wazuh-4.x-3595f6) ![Debian | Ubuntu](https://img.shields.io/badge/runs%20on-Debian%20%7C%20Ubuntu-a81d33?logo=debian&logoColor=white) ![OpenWrt optional](https://img.shields.io/badge/OpenWrt-optional-00b5e2?logo=openwrt&logoColor=white) ![Tests: 243](https://img.shields.io/badge/tests-243-5cb85c)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-f0a84a)](LICENSE) ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?logo=python&logoColor=white) ![Wazuh 4.x](https://img.shields.io/badge/wazuh-4.x-3595f6) ![Debian | Ubuntu](https://img.shields.io/badge/runs%20on-Debian%20%7C%20Ubuntu-a81d33?logo=debian&logoColor=white) ![OpenWrt optional](https://img.shields.io/badge/OpenWrt-optional-00b5e2?logo=openwrt&logoColor=white) [![tests](https://github.com/ikkakkamakka/golden-dome/actions/workflows/tests.yml/badge.svg)](https://github.com/ikkakkamakka/golden-dome/actions/workflows/tests.yml)
 
 ![Golden Dome demo](docs/demo.gif)
 

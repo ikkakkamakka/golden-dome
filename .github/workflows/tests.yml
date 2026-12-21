@@ -1,0 +1,28 @@
+# Runs the test suite on every push and pull request. No network, no Wazuh and no secrets needed.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+# read the code, nothing else
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run tests
+        run: python -m unittest discover -s tests -t . -v
