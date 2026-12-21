@@ -1,11 +1,11 @@
 # Golden Dome
 
-A home-network security kit built on Wazuh, Suricata and Zeek, with a live 3D threat map.
-Attacks on your network show up as missiles on a globe. Your router blocks the worst offenders for an hour. Your phone gets a push only when something really matters.
-
 ![Golden Dome demo](docs/demo.gif)
 
 *The demo runs on made-up traffic. Every address in it comes from the ranges reserved for documentation.* [MP4 version](docs/demo.mp4)
+
+A home-network security kit built on Wazuh, Suricata and Zeek, with a live 3D threat map.
+Attacks on your network show up as missiles on a globe. Your router blocks the worst offenders for an hour. Your phone gets a push only when something really matters.
 
 ## Try the map in 10 seconds
 
